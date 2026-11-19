@@ -5,7 +5,8 @@ description: "한글 문서(.hwp / .hwpx)를 읽고·편집하고·생성해 저
 
 # HWPX 문서 생성·편집 스킬
 
-> **버전** v1.6.0 · **최종 수정** 2026-10-09 · **변경 이력** `CHANGELOG.md`
+> **버전** v1.6.1 · **최종 수정** 2026-11-19 · **변경 이력** `CHANGELOG.md`
+> v1.6.1 변경점: **R12(셀 '한 줄로 입력' 해제) 신설** — 양식 셀에 [한 줄로 입력(글자 압축)](`<hp:subList lineWrap="SQUEEZE">`)이 켜져 있으면 긴 내용을 채웠을 때 글자가 가로로 눌려 한 줄에 겹친다. 레이아웃 캐시(R1) 문제와 증상이 비슷하지만 원인이 달라 `clear_layout_cache.py`로 고쳐지지 않고 `.hwp`·`.hwpx` 모두 똑같이 깨진다. `verify_hwpx.py`도 PASS를 준다. `scripts/fix_cell_linewrap.py`(`--check`/`--dry`)로 검출·수정한다. 실전 사례: 경력기술서 양식 [경력 상세 기술] 칸 (2026-11-19).
 > v1.6.0 변경점: **표 서식 규칙 R10·R11 신설(유형 무관)** — R10은 표 셀 정렬 기준(번호·부호·구분 열 가운데, 금액 오른쪽+영문 한 글자 여백, 서술 열 왼쪽)을 정하고 `scripts/align_tables.py`로 일괄 적용한다. R11은 한 쪽을 넘는 표를 '글자처럼 취급' 해제 + 셀 단위 나눔 + 제목 줄 반복으로 다음 쪽에 이어지게 하며 `scripts/split_long_tables.py`로 처리한다. R8에 동봉 렌더러(rhwp `renderPageSvg`)로 쪽을 그려 눈으로 확인하는 방법을 추가했다.
 > v1.5.0 변경점: **`.hwp` 변환 엔진 동봉** — `vendor/rhwp/`에 변환 엔진(Rust+WASM)을 내장해 `npm i` 단계를 없앴다. 설치 시 네트워크가 없어도 `.hwp` 입출력이 동작하고, "rhwp 설치 실패" 같은 안내가 나올 여지가 사라졌다. 문서에서 npm·외부 패키지 언급을 전부 제거했다. 문서 처리 규칙은 바뀌지 않았다.
 > v1.4.2 변경점: **실전 문서 회귀 테스트 추가** — 표 17개·단락 525개·id 재사용 구조를 가진 실전 업무편람을 `scripts/anonymize_hwpx.py`로 익명화해 `evals/fixtures/`에 고정 샘플로 넣고, evals 6번(검증형)·7번(편집형)을 신설했다. v1.3의 '단락 id 중복 = FAIL' 오판정 같은 회귀를 `verify_hwpx.py` 수정 직후 잡아내기 위한 장치다. 스킬 동작 규칙은 바뀌지 않았다.
@@ -233,7 +234,7 @@ for ti, tbl in enumerate(root.iter(P + "tbl")):
 
 ---
 
-## 🔴 표 서식 규칙 (R10~R11) — A·B·C 유형 무관
+## 🔴 표 서식 규칙 (R10~R12) — A·B·C 유형 무관
 
 표가 들어간 문서를 저장할 때마다 적용한다. 사용자가 개별 표에 다른 정렬을 지정했으면 그 지시가 우선한다.
 
@@ -287,6 +288,30 @@ python3 "$SKILL_DIR/scripts/split_long_tables.py" out.hwpx --match "법령 준�
 
 ---
 
+### R12. 긴 내용을 채운 셀은 '한 줄로 입력(글자 압축)'을 해제한다
+
+> 증상: 셀 안의 긴 문단이 줄을 바꾸지 않고 **글자가 가로로 눌려 한 줄에 겹쳐 찍힌다.** 짧은 줄은 멀쩡하다. `.hwp`와 `.hwpx`에서 똑같이 나타나고, 같은 서식(paraPr)을 쓴 다른 셀은 정상이다.
+
+원인은 셀 속성 [표/셀 속성 > 셀 > 한 줄로 입력]이다. XML로는 `<hp:subList lineWrap="SQUEEZE">`이며, 줄 바꿈이 정상인 셀은 `lineWrap="BREAK"`다. 양식의 예시 문장이 짧으면 티가 나지 않다가, 실제 내용을 채우는 순간 드러난다.
+
+| 겹침 모양 | 원인 | 조치 |
+|---|---|---|
+| 여러 줄이 **세로로 포개짐**(마지막 줄 위치에 겹쳐 찍힘), 텍스트를 바꾼 단락만 | 레이아웃 캐시 잔존 | **R1** `clear_layout_cache.py` |
+| 긴 문단이 **가로로 눌려 한 줄**에 겹침, 특정 셀만 | 셀 `lineWrap="SQUEEZE"` | **R12** `fix_cell_linewrap.py` |
+
+```bash
+python3 "$SKILL_DIR/scripts/fix_cell_linewrap.py" out.hwpx --dry     # 대상 셀만 출력
+python3 "$SKILL_DIR/scripts/fix_cell_linewrap.py" out.hwpx           # SQUEEZE → BREAK
+python3 "$SKILL_DIR/scripts/fix_cell_linewrap.py" out.hwpx --check   # 검증용(대상 있으면 종료코드 2)
+```
+
+- 셀 안쪽 폭에 한 줄로 들어가지 않는(추정) 단락이 있는 셀만 바꾼다. 이름·직위 같은 짧은 칸이나 '경력/기술서'처럼 짧은 줄로 된 라벨 칸은 양식 의도대로 둔다.
+- 셀 속성만 바꾸므로 R4(병합)와 무관하다. `.hwp`로 역변환해도 `BREAK`가 유지된다(2026-11-19 왕복 확인).
+- **겹침이 보이면 레이아웃 캐시부터 의심하지 말고 겹침 모양부터 본다.** 2026-11-19 사례에서 캐시 제거와 `.hwp` 줄 배치 재계산(`reflowLinesegs`)을 먼저 시도했지만 고쳐지지 않았고, 원인은 이 셀 속성이었다.
+- 저장 순서: 내용 채움 → **R12** → R11 → R10 → R1 → R3.
+
+---
+
 ## A. 템플릿 치환 워크플로
 
 ### A-1단계: 사용자 업로드 양식이 있는가?
@@ -318,6 +343,8 @@ python3 "$SKILL_DIR/scripts/split_long_tables.py" out.hwpx --match "법령 준�
 [4] ZIP-level 전체 치환 (표 내부 포함)
      ↓  (동일 플레이스홀더가 여러 번 나오면 순차 치환)
 [4-1] 행·열을 지웠다면 span 보정 + assert           ★ R4
+     ↓
+[4-2] 긴 내용을 넣은 셀의 '한 줄로 입력' 해제        ★ R12 (fix_cell_linewrap.py)
      ↓
 [5] 네임스페이스 후처리 (fix_namespaces.py)
      ↓
@@ -507,6 +534,7 @@ subprocess.run(["python", f"{SKILL_DIR}/scripts/verify_hwpx.py", WORK], check=Tr
 [3] 서식 ID 조사 → 본문/굵게/소제목/캡션 ID 확정
 [4] 문자열 치환 + 단락 삽입 (새 단락에는 linesegarray를 넣지 않는다)
 [4-1] 표 행·열을 지웠다면 span 보정 + assert          ★ R4
+[4-2] 긴 내용을 넣은 셀의 '한 줄로 입력' 해제         ★ R12
 [5] mimetype-first 재패키징                          ★ R2
 [6] 레이아웃 캐시 제거                                ★ R1
 [7] verify_hwpx.py --base 원본 → PASS                ★ R3
@@ -774,6 +802,7 @@ def save(self, path):
     self.d.save_to_path(path)
     dedupe_ids(path)                                             # R6
     subprocess.run([sys.executable, f'{SKILL}/scripts/fix_namespaces.py', path], check=True)
+    subprocess.run([sys.executable, f'{SKILL}/scripts/fix_cell_linewrap.py', path], check=True)   # R12
     subprocess.run([sys.executable, f'{SKILL}/scripts/split_long_tables.py', path], check=True)   # R11 (R10보다 먼저)
     subprocess.run([sys.executable, f'{SKILL}/scripts/align_tables.py', path], check=True)        # R10
     subprocess.run([sys.executable, f'{SKILL}/scripts/clear_layout_cache.py', path], check=True)  # R1
@@ -840,6 +869,8 @@ python "$SKILL_DIR/scripts/clear_layout_cache.py" output.hwpx --check   # 잔존
 
 > **셀 높이를 파이썬에서 줄 수로 추정해 올리지 않는다.** 한 줄짜리 제목표를 과대 추정해 높이를 부풀린 회귀 버그가 있었다. 높이는 캐시 제거 후 한글이 자동으로 맞춘다.
 
+> **캐시를 지웠는데도 겹치면 R12를 본다.** 긴 문단이 가로로 눌려 한 줄에 겹치는 모양이면 캐시가 아니라 셀의 '한 줄로 입력(글자 압축)' 속성 때문이다.
+
 ---
 
 ## ⚠️ 필수 후처리 3: 무결성 검증
@@ -873,6 +904,7 @@ python "$SKILL_DIR/scripts/verify_hwpx.py" output.hwpx --base 원본.hwpx   # �
 > | 항목 | 확인 방법 |
 > |---|---|
 > | **정렬·페이지나눔 속성 전파** | **R5의 분포 검증** — 본문이 가운데로 밀렸는지, 쪽수가 부풀었는지 |
+> | **셀 '한 줄로 입력(글자 압축)'** | **R12 `fix_cell_linewrap.py --check`** — 종료코드 2면 수정 필요 |
 > | XML 선언 형태 변화 | 원본과 동일한 선언을 붙였는지 확인 |
 > | HWP5 역변환 어댑터의 자체 실패 | `.hwpx`도 함께 전달해 사용자가 대조 |
 > | 실제 한글 앱에서의 열림 여부 | **R8의 HWP 역변환 왕복** + 최종 확인은 사용자가 한글에서 연다 |
@@ -895,7 +927,8 @@ python "$SKILL_DIR/scripts/verify_hwpx.py" output.hwpx --base 원본.hwpx   # �
 | 머리글/바닥글/쪽번호 | `d.set_header_text()` / `d.set_footer_text()` / `d.set_page_number()` |
 | 텍스트 검색/추출 | `ObjectFinder(filepath)` |
 | 셀 병합 | `table.merge_cells(row1, col1, row2, col2)` |
-| 글씨 겹침 발생 | `clear_layout_cache.py` |
+| 글씨 겹침 발생(여러 줄이 세로로 포개짐) | `clear_layout_cache.py` |
+| **글자가 가로로 눌려 한 줄에 겹침(특정 셀만)** | **R12 — `fix_cell_linewrap.py`** |
 | **본문이 전부 가운데 정렬로 나옴** | **R5 — `set_paragraph_format` 인자 생략 여부 확인** |
 | **쪽수가 비정상적으로 많음** | **R5 — `page_break_before` 전파 확인** |
 | **한글이 "파일을 읽거나 저장하는데 오류"** | **아래 트러블슈팅 표** |
@@ -957,12 +990,13 @@ python "$SKILL_DIR/scripts/verify_hwpx.py" output.hwpx --base 원본.hwpx   # �
 28. **범위 밖 요청 처리**: 누름틀 자동 채우기·메일머지 요청이 오면 **다른 스킬 설치를 안내하지 않는다.** 이 스킬 범위 밖임을 한 줄로 알리고, 대신 가능한 방법(해당 텍스트를 ZIP-level 치환으로 직접 바꾸기)을 제시한다
 29. **한 쪽을 넘는 표는 나눔 처리** (R11): 글자처럼 취급 해제 + `pageBreak=CELL` + `repeatHeader=1` + 머리행 `header=1`. 표를 여러 개로 잘라 붙이지 않는다
 30. **셀 정렬은 paraPr 복제로** (R10): 원본 paraPr를 고치면 본문까지 번진다
+31. **긴 내용을 채운 셀은 '한 줄로 입력' 해제** (R12): `lineWrap="SQUEEZE"` 셀은 글자를 눌러 한 줄에 겹쳐 찍는다. 캐시 제거로 고쳐지지 않고 `verify_hwpx.py`도 잡지 못한다. 양식 칸을 채웠으면 `fix_cell_linewrap.py --check`를 반드시 돌린다
 
 ---
 
-## 부록. v1.6 스크립트 원문 (R10·R11)
+## 부록. v1.6 스크립트 원문 (R10·R11·R12)
 
-`scripts/align_tables.py`·`scripts/split_long_tables.py`가 스킬 폴더에 없으면(예: SKILL.md만 갱신된 설치본) 아래 코드를 같은 이름으로 저장해 쓴다. 외부 의존성은 `lxml` 하나다.
+`scripts/align_tables.py`·`scripts/split_long_tables.py`·`scripts/fix_cell_linewrap.py`가 스킬 폴더에 없으면(예: SKILL.md만 갱신된 설치본) 아래 코드를 같은 이름으로 저장해 쓴다. 외부 의존성은 `lxml` 하나다.
 
 ### scripts/split_long_tables.py
 
@@ -1477,4 +1511,110 @@ if __name__ == '__main__':
 
 ---
 
-작성일: 2026-10-09 | 버전: v1.6.0
+### scripts/fix_cell_linewrap.py
+
+```python
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+fix_cell_linewrap.py — 표 셀의 '한 줄로 입력(글자 압축)' 속성을 '줄 바꿈'으로 바꾼다(R12)
+
+왜 필요한가
+-----------
+양식의 셀 중에는 [표/셀 속성 > 셀 > 한 줄로 입력]이 켜진 칸이 있다.
+XML로는 <hp:subList lineWrap="SQUEEZE">다. 양식 예시 문장이 짧으면 티가 나지 않지만,
+긴 내용을 채우면 한글이 줄을 바꾸지 않고 글자를 가로로 눌러 한 줄에 겹쳐 찍는다.
+레이아웃 캐시(linesegarray) 문제와 증상이 비슷하지만 원인이 달라서 clear_layout_cache.py로는
+고쳐지지 않고, .hwp·.hwpx 모두에서 똑같이 나타난다.
+
+판정
+----
+lineWrap="SQUEEZE"인 셀 가운데
+셀 안 단락 하나라도 셀 안쪽 폭에 한 줄로 들어가지 않는(추정) 셀만 BREAK로 바꾼다.
+짧은 라벨 칸(이름·직위, '경력/기술서'처럼 짧은 줄 여러 개)은 양식 의도대로 둔다.
+추정은 한글 1.0em·영문/숫자 0.55em 기준이라 경계선 근처는 --dry 결과를 눈으로 확인한다.
+
+사용법
+------
+python3 fix_cell_linewrap.py in.hwpx [out.hwpx] [--dry] [--check]
+  --dry    바꾸지 않고 대상 셀만 출력
+  --check  대상 셀이 하나라도 있으면 종료코드 2 (검증 단계용)
+실행 후 clear_layout_cache.py → verify_hwpx.py 를 돌린다.
+"""
+import sys, re, os, zipfile
+from lxml import etree
+
+P = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
+H = '{http://www.hancom.co.kr/hwpml/2011/head}'
+
+
+def own(p):
+    return ''.join((t.text or '') for r in p.findall(P + 'run') for t in r.findall(P + 't'))
+
+
+def em(s):
+    return sum(0.55 if ord(c) < 0x2E80 else 1.0 for c in s)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith('--')]
+    if not args:
+        print(__doc__); sys.exit(1)
+    src = args[0]; out = args[1] if len(args) > 1 else src
+    dry, check = '--dry' in sys.argv, '--check' in sys.argv
+    z = zipfile.ZipFile(src)
+    hdr = etree.fromstring(z.read('Contents/header.xml'))
+    ch = {e.get('id'): int(e.get('height', '1000')) for e in hdr.iter(H + 'charPr')}
+    secs = {n: etree.fromstring(z.read(n)) for n in z.namelist() if re.match(r'Contents/section\d+\.xml$', n)}
+    hits = []
+    for name, root in secs.items():
+        for tc in root.iter(P + 'tc'):
+            sub = tc.find(P + 'subList')
+            if sub is None or sub.get('lineWrap') != 'SQUEEZE':
+                continue
+            w = int(tc.find(P + 'cellSz').get('width'))
+            cm = tc.find(P + 'cellMargin')
+            l = int(cm.get('left', '510')) if cm is not None else 510
+            r = int(cm.get('right', '510')) if cm is not None else 510
+            inner = max(w - l - r, 500)
+            paras = [p for p in sub.findall(P + 'p')]
+            over = False
+            for p in paras:
+                size = max([ch.get(ru.get('charPrIDRef'), 1000) for ru in p.findall(P + 'run')] or [1000])
+                if em(own(p)) * size > inner:
+                    over = True
+            texts = [own(p) for p in paras if own(p).strip()]
+            if over:
+                a = tc.find(P + 'cellAddr')
+                hits.append((name, a.get('rowAddr'), a.get('colAddr'), (texts[0] if texts else '')[:24]))
+                if not dry and not check:
+                    sub.set('lineWrap', 'BREAK')
+    for h in hits:
+        print(f'[linewrap] {h[0]} r{h[1]}c{h[2]} SQUEEZE→BREAK  "{h[3]}"')
+    if check:
+        print(f'[linewrap] 글자 압축 셀 {len(hits)}개' + (' — fix_cell_linewrap.py 실행 필요' if hits else ' (정상)'))
+        sys.exit(2 if hits else 0)
+    if dry or not hits:
+        print(f'[linewrap] 대상 {len(hits)}개' + (' (dry)' if dry else ''))
+        return
+    data = {n: b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(r_, encoding='utf-8')
+            for n, r_ in secs.items()}
+    tmp = out + '.tmp'
+    with zipfile.ZipFile(tmp, 'w') as zo:
+        for it in sorted(z.infolist(), key=lambda i: i.filename != 'mimetype'):
+            d = data.get(it.filename) or z.read(it.filename)
+            zi = zipfile.ZipInfo(it.filename, date_time=it.date_time)
+            zi.compress_type = zipfile.ZIP_STORED if it.filename == 'mimetype' else zipfile.ZIP_DEFLATED
+            zi.external_attr = it.external_attr
+            zo.writestr(zi, d)
+    os.replace(tmp, out)
+    print(f'[linewrap] {len(hits)}개 셀 수정 → {out}')
+
+
+if __name__ == '__main__':
+    main()
+```
+
+---
+
+작성일: 2026-11-19 | 버전: v1.6.1

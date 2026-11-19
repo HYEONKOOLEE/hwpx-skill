@@ -3,6 +3,15 @@
 스킬 자체의 변경 이력은 `skills/hwpx/CHANGELOG.md`를 보세요.
 이 파일은 **저장소 구조·배포 방식**의 변경만 기록합니다.
 
+## v1.6.1 — 2026-11-19
+
+스킬 v1.6.1(R12 셀 '한 줄로 입력' 해제)을 반영하고 배포 파일을 빌드했다.
+
+- `skills/hwpx/scripts/fix_cell_linewrap.py`(R12) 추가 — 스크립트 9종
+- `skills/hwpx/README.md` 스크립트 목록에 누락돼 있던 `align_tables.py`·`split_long_tables.py`(v1.6.0)도 함께 추가, '꼭 알아둘' 항목과 문제 해결표에 R12 반영
+- `dist/hwpx-v1.6.1.skill` / `.zip` 빌드, `install.ps1`·`install.sh`·README의 배포 파일명 갱신
+- `.claude-plugin/plugin.json`·`marketplace.json` 버전 1.6.1
+
 ## v1.6.0 — 2026-10-09
 
 스킬 v1.6.0(표 서식 규칙 R10·R11 · 렌더링 확인)을 반영하고 배포 파일을 빌드했다.
