@@ -43,7 +43,7 @@
 
 > ⚠️ **저장소 초록색 「Code → Download ZIP」 버튼으로 받은 파일(`hwpx-skill-main.zip`)은 스킬로 업로드되지 않습니다.**
 > 저장소 전체가 `hwpx-skill-main/` 폴더 아래 묶여 있어 `SKILL.md`가 루트에 없기 때문입니다.
-> 반드시 위 릴리스 링크의 `.skill`(또는 `dist/`의 `.zip`)을 받으세요. 둘은 내용이 같고 확장자만 다릅니다.
+> 반드시 위 다운로드 링크의 `.skill`(또는 `dist/`의 `.zip`)을 받으세요. 둘은 내용이 같고 확장자만 다릅니다.
 
 1. 위 링크를 눌러 `hwpx-v1.6.1.skill` 파일을 내려받습니다 (확장자를 바꾸지 마세요)
 2. Claude 앱 왼쪽 메뉴 **사용자 지정** → **스킬** 탭 → 오른쪽 위 **추가 → 스킬 업로드**
@@ -205,6 +205,16 @@ hwpx-skill/
 
 `skills/hwpx` **한 폴더가 모든 설치 경로의 원본**입니다. 스킬을 고칠 때는 여기만 수정하고,
 `dist/`의 배포 파일을 다시 만들면 됩니다.
+
+### 새 버전 배포 체크리스트 (관리자용)
+
+1. `skills/hwpx`를 수정하고 `skills/hwpx/CHANGELOG.md`에 변경 내용을 적습니다
+2. `dist/hwpx-vX.Y.Z.skill`·`.zip`을 새로 빌드합니다 (압축을 풀면 `hwpx/SKILL.md`가 바로 나와야 함)
+3. `.claude-plugin/plugin.json`·`marketplace.json`의 `version`, `install.ps1`·`install.sh`·README의 파일명·링크를 새 버전으로 바꿉니다
+4. 루트 `CHANGELOG.md`에 `## vX.Y.Z — 날짜` 절을 추가하고 main에 푸시합니다
+5. GitHub **Releases → Draft a new release**에서 태그 `vX.Y.Z`(대상 main)를 만들고, `dist/`의 `.skill`·`.zip` 두 파일을 첨부해 게시합니다
+   — 이 단계를 빠뜨리면 `releases/download/vX.Y.Z/...` 링크가 404가 납니다
+6. 다운로드 링크를 눌러 파일이 실제로 받아지는지 확인합니다
 
 ---
 
