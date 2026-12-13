@@ -39,7 +39,7 @@
 
 파일을 주고받을 필요 없이 **아래 링크 하나만 공유**하면 됩니다.
 
-**📥 다운로드: https://github.com/HYEONKOOLEE/hwpx-skill/releases/download/v1.6.1/hwpx-v1.6.1.skill**
+**📥 다운로드: https://github.com/HYEONKOOLEE/hwpx-skill/raw/main/dist/hwpx-v1.6.1.skill**
 
 > ⚠️ **저장소 초록색 「Code → Download ZIP」 버튼으로 받은 파일(`hwpx-skill-main.zip`)은 스킬로 업로드되지 않습니다.**
 > 저장소 전체가 `hwpx-skill-main/` 폴더 아래 묶여 있어 `SKILL.md`가 루트에 없기 때문입니다.
@@ -139,7 +139,7 @@ chmod +x install.sh
 
 코워크는 폴더 복사가 아니라 **파일 업로드** 방식입니다. 맨 위 **⚡ 가장 빠른 설치**와 같습니다.
 
-1. `dist/hwpx-v1.6.1.skill` 파일을 내려받습니다 ([바로 받기](https://github.com/HYEONKOOLEE/hwpx-skill/releases/download/v1.6.1/hwpx-v1.6.1.skill))
+1. `dist/hwpx-v1.6.1.skill` 파일을 내려받습니다 ([바로 받기](https://github.com/HYEONKOOLEE/hwpx-skill/raw/main/dist/hwpx-v1.6.1.skill))
 2. Claude 앱 **사용자 지정 → 스킬 → 추가 → 스킬 업로드**에서 파일을 선택합니다
    (대화창에 파일을 올린 뒤 **저장** 버튼을 눌러도 됩니다)
 
